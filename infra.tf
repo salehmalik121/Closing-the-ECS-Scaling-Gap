@@ -315,6 +315,7 @@ resource "aws_appautoscaling_target" "ecs-test-scaling-target" {
   max_capacity       = 10
 }
 
+// change to step scaling policy to target tracking scaling policy
 resource "aws_appautoscaling_policy" "cpu" {
   name               = "cpu-target-tracking"
   policy_type        = "TargetTrackingScaling"

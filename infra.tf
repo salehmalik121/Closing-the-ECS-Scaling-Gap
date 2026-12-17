@@ -315,24 +315,46 @@ resource "aws_appautoscaling_target" "ecs-test-scaling-target" {
   max_capacity       = 10
 }
 
-// change to step scaling policy to target tracking scaling policy
 resource "aws_appautoscaling_policy" "cpu" {
-  name               = "cpu-target-tracking"
-  policy_type        = "TargetTrackingScaling"
+  name               = "cpu-step-scaling-policy"
+  policy_type        = "StepScaling"
   service_namespace  = aws_appautoscaling_target.ecs-test-scaling-target.service_namespace
   scalable_dimension = aws_appautoscaling_target.ecs-test-scaling-target.scalable_dimension
   resource_id        = aws_appautoscaling_target.ecs-test-scaling-target.resource_id
 
-  target_tracking_scaling_policy_configuration {
-    target_value       = 55
-    scale_in_cooldown  = 300
-    scale_out_cooldown = 60
+  step_scaling_policy_configuration {
+    adjustment_type         = "ChangeInCapacity"
+    cooldown                = 60
+    metric_aggregation_type = "Average"
 
-    predefined_metric_specification {
-      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+    step_adjustment {
+      scaling_adjustment = 1
+      metric_interval_lower_bound = 0
     }
   }
 }
+
+// create alarm for scaling policy in which scaling action will aws autoscaling policy arn
+resource "aws_cloudwatch_metric_alarm" "two-of-two-Alarm" {
+  alarm_name          = "2of2-Alarm"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 3
+  datapoints_to_alarm = 2
+  metric_name         = "CPUUtilization"
+  namespace           = "AWS/ECS"
+  period              = 60
+  statistic           = "Average"
+  threshold           = 55
+
+  dimensions = {
+    ClusterName = aws_ecs_cluster.ecs-test-cluster.name
+    ServiceName = aws_ecs_service.ecs-test-service.name
+  }
+
+  alarm_description = "This metric monitors ecs cpu utilization"
+  alarm_actions     = [aws_appautoscaling_policy.cpu.arn]
+}
+
 
 
 resource "aws_ecs_service" "ecs-test-service" {

@@ -328,8 +328,21 @@ resource "aws_appautoscaling_policy" "cpu" {
     scale_out_cooldown = 60
 
     predefined_metric_specification {
-      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+      predefined_metric_type = "ECSServiceAverageCPUUtilizationHighResolution"
     }
+  }
+}
+
+resource "terraform_data" "ecs_hires_metrics" {
+  triggers_replace = [aws_ecs_service.ecs-test-service.id]
+
+  provisioner "local-exec" {
+    command = <<-EOT
+      aws ecs update-service \
+        --cluster ${aws_ecs_cluster.ecs-test-cluster.name} \
+        --service ${aws_ecs_service.ecs-test-service.name} \
+        --monitoring "metricConfigurations=[{metricNames=[CPUUtilization,MemoryUtilization],resolutionSeconds=20}]"
+    EOT
   }
 }
 

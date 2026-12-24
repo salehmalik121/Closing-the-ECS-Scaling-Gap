@@ -109,7 +109,7 @@ resource "aws_ecs_task_definition" "ecs-test-task" {
     operating_system_family = "LINUX"
     cpu_architecture        = "X86_64"
   }
-  network_mode = "awsvpc"
+  network_mode = "bridge"
   cpu         = "512"
   memory      = "256"
   execution_role_arn = aws_iam_role.ecs-task-execution-role.arn
@@ -121,10 +121,16 @@ resource "aws_ecs_task_definition" "ecs-test-task" {
       memoryReservation = 200
       memory    = 256
       essential = true
+      compatibilities: [
+        "EC2"
+      ]
       portMappings = [
         {
-          containerPort = 3000
-          hostPort      = 3000
+          containerPort = 3000,
+          hostPort      = 0,
+          protocol: "tcp",
+          name: "main-3000-tcp",
+          appProtocol: "http"
         }
       ]
     }
@@ -208,7 +214,7 @@ resource "aws_ecs_cluster" "ecs-test-cluster" {
 
 resource "aws_placement_group" "ecs-test-placement-group" {
   name     = "ecs-test-placement-group"
-  strategy = "spread"
+  strategy = "cluster"
 }
 
 resource "aws_autoscaling_group" "ecs-test-asg" {
@@ -283,7 +289,7 @@ resource "aws_lb_target_group" "ecs-test-tg" {
   name        = "ecs-test-tg"
   port        = 3000
   protocol    = "HTTP"
-  target_type = "ip"   # required for Fargate / awsvpc
+  target_type = "instance"   # required for Fargate / awsvpc
   vpc_id      = aws_vpc.ecs-test-vpc.id
 
   health_check {
@@ -365,12 +371,6 @@ resource "aws_ecs_service" "ecs-test-service" {
     container_port = 3000
   }
 
-  network_configuration {
-    subnets         = [aws_subnet.ecs-test-subnet-1a.id, aws_subnet.ecs-test-subnet-1b.id]
-    security_groups = [aws_security_group.ecs-test-sg.id]
-    assign_public_ip = false
-  }
-
   deployment_controller {
     type = "ECS"
   }
@@ -390,3 +390,25 @@ resource "aws_ecs_service" "ecs-test-service" {
 // modify EMI
 // Cannot ping google.com from the instance. So added this to modify the EMI to use the latest ECS optimized AMI for the region
 // why last iteration on console was working but not working on terraform. changes i made main VPC, DNS resolution set to true, DNS hostnames set to true, IGW attached to route table default one, route table associated with subnets, security group allowing ingress and egress traffic. Also added the latest ECS optimized AMI for the region.
+
+
+
+
+# 1. Navigate to the EC2 console in the us-east-1 region
+# 2. Go to the Placement Groups section from the left navigation menu
+# 3. Select the placement group 'ecs-test-placement-group'
+# 4. Click on the Instances tab or view associated resources to identify all EC2 instances or other resources currently using this placement group
+# 5. For each EC2 instance associated with the placement group:
+#    - Stop the instance if it is running
+#    - Once stopped, modify the instance settings to remove it from the placement group 'ecs-test-placement-group' by either moving it to a different placement group or setting the placement group to none
+#    - Alternatively, terminate the instance if it is no longer needed
+# 6. Check for any other resource types that may be associated with the placement group such as launch templates or Auto Scaling groups
+# 7. If launch templates reference this placement group:
+#    - Create new versions of the launch templates without the placement group reference
+#    - Update any Auto Scaling groups to use the new launch template versions
+# 8. If Auto Scaling groups are using this placement group:
+#    - Update the Auto Scaling group configuration to remove the placement group reference
+#    - Wait for any existing instances launched by the Auto Scaling group to be replaced or manually terminate them
+# 9. Once all resources have been removed from the placement group, return to the Placement Groups section
+# 10. Select the placement group 'ecs-test-placement-group'
+# 11. Click the Delete button to remove the placement group

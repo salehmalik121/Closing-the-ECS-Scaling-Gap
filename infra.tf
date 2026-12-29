@@ -214,7 +214,7 @@ resource "aws_ecs_cluster" "ecs-test-cluster" {
 
 resource "aws_placement_group" "ecs-test-placement-group" {
   name     = "ecs-test-placement-group"
-  strategy = "cluster"
+  strategy = "spread"
 }
 
 resource "aws_autoscaling_group" "ecs-test-asg" {
@@ -242,6 +242,8 @@ resource "aws_autoscaling_group" "ecs-test-asg" {
     ignore_changes = [desired_capacity]
   }
 
+
+
 }
 
 
@@ -256,7 +258,7 @@ resource "aws_ecs_capacity_provider" "ec2-capacity-provider" {
       maximum_scaling_step_size = 1000
       minimum_scaling_step_size = 1
       status                    = "ENABLED"
-      target_capacity           = 100
+      target_capacity           = 90
     }
   }
 }
@@ -383,32 +385,3 @@ resource "aws_ecs_service" "ecs-test-service" {
   depends_on = [aws_ecs_cluster_capacity_providers.ecs-test-cluster-capacity-providers]
 }
 
-
-// one instance was not deleteing due to which subnet was not getting deleted. So added this to delete the instance before deleting the ASG
-// service stuck in draining 
-// IGW also stuck in deleting state due to which VPC was not getting deleted. So added this to delete the IGW before deleting the VPC
-// modify EMI
-// Cannot ping google.com from the instance. So added this to modify the EMI to use the latest ECS optimized AMI for the region
-// why last iteration on console was working but not working on terraform. changes i made main VPC, DNS resolution set to true, DNS hostnames set to true, IGW attached to route table default one, route table associated with subnets, security group allowing ingress and egress traffic. Also added the latest ECS optimized AMI for the region.
-
-
-
-
-# 1. Navigate to the EC2 console in the us-east-1 region
-# 2. Go to the Placement Groups section from the left navigation menu
-# 3. Select the placement group 'ecs-test-placement-group'
-# 4. Click on the Instances tab or view associated resources to identify all EC2 instances or other resources currently using this placement group
-# 5. For each EC2 instance associated with the placement group:
-#    - Stop the instance if it is running
-#    - Once stopped, modify the instance settings to remove it from the placement group 'ecs-test-placement-group' by either moving it to a different placement group or setting the placement group to none
-#    - Alternatively, terminate the instance if it is no longer needed
-# 6. Check for any other resource types that may be associated with the placement group such as launch templates or Auto Scaling groups
-# 7. If launch templates reference this placement group:
-#    - Create new versions of the launch templates without the placement group reference
-#    - Update any Auto Scaling groups to use the new launch template versions
-# 8. If Auto Scaling groups are using this placement group:
-#    - Update the Auto Scaling group configuration to remove the placement group reference
-#    - Wait for any existing instances launched by the Auto Scaling group to be replaced or manually terminate them
-# 9. Once all resources have been removed from the placement group, return to the Placement Groups section
-# 10. Select the placement group 'ecs-test-placement-group'
-# 11. Click the Delete button to remove the placement group

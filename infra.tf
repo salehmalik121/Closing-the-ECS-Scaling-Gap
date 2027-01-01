@@ -46,14 +46,14 @@ resource "aws_default_route_table" "ecs-test-default-rt" {
 
 resource "aws_security_group" "ecs-test-sg" {
   name        = "ecs-test-sg"
-  description = "Security group for ECS test"
+  description = "Security group for Ecs load balancer"
   vpc_id      = aws_vpc.ecs-test-vpc.id
   
   // limit ingress to only port 80 and no egress rules
   ingress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
 
@@ -64,6 +64,27 @@ resource "aws_security_group" "ecs-test-sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+}
+
+resource "aws_security_group" "ecs-test-instance-sg" {
+  name        = "ecs-test-instance-sg"
+  description = "Security group for cluster instances"
+  vpc_id      = aws_vpc.ecs-test-vpc.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "app_from_lb" {
+  security_group_id            = aws_security_group.ecs-test-instance-sg.id
+  referenced_security_group_id = aws_security_group.ecs-test-sg.id
+  from_port                    = 32768
+  to_port                      = 65535
+  ip_protocol                  = "tcp"
+}
+
+resource "aws_vpc_security_group_egress_rule" "app_to_lb" {
+  security_group_id = aws_security_group.ecs-test-instance-sg.id
+
+  cidr_ipv4   = "0.0.0.0/0"
+  ip_protocol = "-1"
 }
 
 // ECR
@@ -183,7 +204,7 @@ resource "aws_launch_template" "ecs-test-launch-template" {
   image_id      = data.aws_ssm_parameter.ecs_ami.value
   instance_type = "t3.micro"
 
-  vpc_security_group_ids = [aws_security_group.ecs-test-sg.id]
+  vpc_security_group_ids = [aws_security_group.ecs-test-instance-sg.id]
 
   iam_instance_profile {
     arn = aws_iam_instance_profile.ecs-instance-profile.arn
